@@ -27,7 +27,7 @@ The first three came from reading the code again next to screenshots of the runn
 ## How it was checked
 
 - **Correctness:** 41 unit tests. The access rules run real queries against a real database, including every role trying things it isn't allowed to do.
-- **Reliability:** 7 browser tests cover the full flows in Chrome: writing and reloading, text styles, sharing, view-only access, removing access, conflicting edits, deleting, import and export.
+- **Reliability:** 7 browser tests cover the full flows in Chrome: writing and reloading, text styles, sharing, view-only access, removing access, conflicting edits, deleting, import and export. They pass both locally and against the live app.
 - **Look and feel:** screenshots of each screen, on desktop and phone sizes.
 
 ## My own review
