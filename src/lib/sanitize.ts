@@ -1,5 +1,7 @@
 import sanitizeHtml from "sanitize-html";
 
+const COLOR = [/^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]{5,40}\))$/i];
+
 /**
  * The only HTML a document may contain. It matches what the editor can
  * produce. Every write goes through here, whether it came from the editor or
@@ -9,9 +11,23 @@ export function sanitizeDocument(html: string): string {
   return sanitizeHtml(html, {
     allowedTags: [
       "p", "h1", "h2", "h3", "strong", "em", "u", "s", "code", "pre",
-      "ul", "ol", "li", "blockquote", "br", "hr", "a",
+      "ul", "ol", "li", "blockquote", "br", "hr", "a", "span",
     ],
-    allowedAttributes: { a: ["href"], ol: ["start"] },
+    allowedAttributes: {
+      a: ["href"], ol: ["start"], span: ["style"],
+      p: ["style"], h1: ["style"], h2: ["style"], h3: ["style"],
+    },
+    // Only the styles the toolbar sets, each with a value that can't load
+    // anything or move content around.
+    allowedStyles: {
+      "*": { "text-align": [/^(left|center|right|justify)$/] },
+      span: {
+        color: COLOR,
+        "background-color": COLOR,
+        "font-family": [/^[\w\s"',-]{1,100}$/],
+        "font-size": [/^\d{1,2}(\.\d+)?(px|pt)$/],
+      },
+    },
     allowedSchemes: ["http", "https", "mailto"],
     allowProtocolRelative: false,
     transformTags: {

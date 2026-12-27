@@ -45,7 +45,7 @@ To run the browser tests against a deployment, set `BASE_URL` to its address fir
 
 ## Supported files
 
-Import accepts `.txt`, `.md` and `.docx` up to 2 MB, and always creates a new document. Headings, bold, italic, underline, strikethrough, lists, quotes, code and links are kept. Images are left out, and tables become plain lines of text. Any document can be exported as Markdown.
+Import accepts `.txt`, `.md` and `.docx` up to 2 MB, and always creates a new document. Headings, bold, italic, underline, strikethrough, lists, quotes, code and links are kept. Images are left out, and tables become plain lines of text. Any document can be exported as Markdown. Markdown has no fonts, text sizes, colours or alignment, so those stay in the app and are left out of exported files; use Print to keep them.
 
 ## Deploy your own copy
 

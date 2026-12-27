@@ -15,7 +15,7 @@ const LAUNCH_PLAN = `<h1>Spring launch plan</h1>
 <h2>Next steps</h2>
 <ol><li><p>Agree the rollout order</p></li><li><p>Draft the announcement</p></li><li><p>Book the <u>go / no-go</u> review</p></li></ol>`;
 
-const NOTES = `<h1>Interview notes</h1><p>Leo's own document. He hasn't shared it, so nobody else can open it.</p>`;
+const NOTES = `<h1>Interview notes</h1><p>Leo's own document. It isn't shared, so nobody else can open it.</p>`;
 
 export function seedStatements(now = new Date().toISOString()): InStatement[] {
   const addDocument = (id: string, title: string, content: string, owner: string): InStatement => ({

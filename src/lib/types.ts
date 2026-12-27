@@ -14,8 +14,17 @@ export interface DocumentSummary {
   ownerName: string;
   updatedAt: string;
   updatedByName: string;
-  /** How many people other than the owner can open it. */
-  sharedWith: number;
+  /** Names of the people other than the owner who can open it. */
+  sharedWith: string[];
+}
+
+export interface PreviewLine {
+  kind: "heading" | "text" | "item";
+  text: string;
+}
+
+export interface ListedDocument extends DocumentSummary {
+  preview: PreviewLine[];
 }
 
 export interface DocumentDetail extends DocumentSummary {

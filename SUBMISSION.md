@@ -49,6 +49,8 @@ Then open http://localhost:3000. No database or configuration is needed.
 
 - Create, rename, edit, reopen and delete documents, with autosave
 - Headings, bold, italic, underline, strikethrough, links, bulleted and numbered lists, quotes, undo and redo
+- Fonts, text size, text colour, highlight, alignment, list indent, divider lines and code blocks
+- File, Edit, Insert and View menus, print, zoom and a word count
 - Import `.txt`, `.md` and `.docx` files up to 2 MB as new documents
 - Share by email as "Can edit" or "View only", change or remove access, or leave a document
 - Separate lists for documents you own and documents shared with you
@@ -60,7 +62,8 @@ Then open http://localhost:3000. No database or configuration is needed.
 
 - **Sign-in is simulated** with three demo accounts. There is no registration.
 - **No live cursors or automatic merging.** If two people save at the same moment, one of them chooses which version to keep.
-- **Import leaves out images**, and turns tables into plain lines of text.
+- **Import leaves out images**, and turns tables into plain lines of text. Fonts and colours from Word files aren't kept.
+- **Markdown export leaves out fonts, sizes, colours and alignment**, which Markdown can't hold.
 - **No comments or version history.**
 
 ## Next, with another 2 to 4 hours

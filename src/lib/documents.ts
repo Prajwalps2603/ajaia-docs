@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { Client, Row } from "@libsql/client";
 import { AppError, forbidden, invalid, notFound } from "./errors";
+import { previewOf } from "./preview";
 import { sanitizeDocument } from "./sanitize";
 import {
   canEdit,
   type DocumentDetail,
   type DocumentSummary,
+  type ListedDocument,
   type Role,
   type Share,
   type ShareRole,
@@ -27,7 +29,8 @@ const SELECT_VISIBLE = `
          owner.name AS owner_name,
          updater.name AS updated_by_name,
          CASE WHEN d.owner_id = :user THEN 'owner' ELSE mine.role END AS role,
-         (SELECT COUNT(*) FROM shares s WHERE s.document_id = d.id) AS shared_with
+         (SELECT json_group_array(u.name) FROM shares s
+            JOIN users u ON u.id = s.user_id WHERE s.document_id = d.id) AS shared_with
     FROM documents d
     JOIN users owner ON owner.id = d.owner_id
     JOIN users updater ON updater.id = d.updated_by
@@ -42,16 +45,16 @@ function toSummary(row: Row): DocumentSummary {
     ownerName: String(row.owner_name),
     updatedAt: String(row.updated_at),
     updatedByName: String(row.updated_by_name),
-    sharedWith: Number(row.shared_with),
+    sharedWith: JSON.parse(String(row.shared_with)) as string[],
   };
 }
 
-export async function listDocuments(db: Client, userId: string): Promise<DocumentSummary[]> {
+export async function listDocuments(db: Client, userId: string): Promise<ListedDocument[]> {
   const { rows } = await db.execute({
     sql: `${SELECT_VISIBLE} ORDER BY d.updated_at DESC`,
     args: { user: userId },
   });
-  return rows.map(toSummary);
+  return rows.map((row) => ({ ...toSummary(row), preview: previewOf(String(row.content)) }));
 }
 
 export async function getDocument(db: Client, userId: string, id: string): Promise<DocumentDetail> {

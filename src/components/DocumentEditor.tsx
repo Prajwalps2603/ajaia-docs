@@ -1,17 +1,26 @@
 "use client";
 
+import TextAlign from "@tiptap/extension-text-align";
+import { BackgroundColor, Color, FontFamily, FontSize, TextStyle } from "@tiptap/extension-text-style";
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { api, ApiError } from "@/lib/api-client";
 import { Autosaver, type SaveResult, type SaveStatus } from "@/lib/autosave";
+import { clearFormatting } from "@/lib/formatting";
+import { firstName, personColor } from "@/lib/people";
 import { canEdit, type DocumentDetail, type User } from "@/lib/types";
 import { Avatar } from "./Avatar";
+import { Icon } from "./Icon";
+import { MenuBar, type Menu } from "./MenuBar";
+import { Popup } from "./Popup";
 import { ShareDialog } from "./ShareDialog";
+import { StatusBar } from "./StatusBar";
 import { Toolbar } from "./Toolbar";
+import { useLinkPopup } from "./useLinkPopup";
 
 /** How often an open document checks for other people's changes. */
 const POLL_INTERVAL = 4000;
@@ -25,6 +34,16 @@ const STATUS_TEXT: Record<SaveStatus["state"], string> = {
   denied: "Not saved",
 };
 
+const STATUS_ICON: Record<SaveStatus["state"] | "view", string> = {
+  saved: "M6 12.5l4 4 8-9",
+  unsaved: "M12 12h.01",
+  saving: "M12 5a7 7 0 1 1-7 7",
+  retrying: "M12 5a7 7 0 1 1-7 7",
+  conflict: "M12 6v7M12 17.5h.01",
+  denied: "M12 6v7M12 17.5h.01",
+  view: "M3 12s3.3-6 9-6 9 6 9 6-3.3 6-9 6-9-6-9-6zM12 12h.01",
+};
+
 export function DocumentEditor({ initial, user }: { initial: DocumentDetail; user: User }) {
   const router = useRouter();
   const path = `/api/documents/${initial.id}`;
@@ -33,6 +52,9 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
   const [status, setStatus] = useState<SaveStatus>({ state: "saved" });
   const [notice, setNotice] = useState("");
   const [sharing, setSharing] = useState(false);
+  // Where to go if the person chooses to leave with unsaved changes.
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const [zoom, setZoom] = useState(100);
   const savedTitle = useRef(initial.title);
   const editingTitle = useRef(false);
   const renaming = useRef<Promise<void>>(Promise.resolve());
@@ -47,6 +69,12 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
         link: { openOnClick: false, protocols: ["http", "https", "mailto"] },
       }),
       Placeholder.configure({ placeholder: "Start writing…" }),
+      TextStyle,
+      Color,
+      BackgroundColor,
+      FontFamily,
+      FontSize,
+      TextAlign.configure({ types: ["heading", "paragraph"] }),
     ],
     content: initial.content,
     editable: canEdit(initial.role),
@@ -183,19 +211,31 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
     );
   }
 
-  async function goHome(event: MouseEvent) {
-    if (event.ctrlKey || event.metaKey || event.shiftKey) return; // opening in a new tab
-    event.preventDefault();
+  async function leave(go: () => void) {
     // Finish saving first, so the list shows the latest title and time.
     await Promise.all([renaming.current, saver.current?.flush()]);
-    if (saver.current && !saver.current.idle && status.state !== "denied") {
-      if (!window.confirm("Your latest changes aren't saved. Leave anyway?")) return;
-    }
-    router.push("/");
+    if (saver.current && !saver.current.idle && status.state !== "denied") setLeaving(() => go);
+    else go();
   }
 
-  async function exportMarkdown(event: MouseEvent) {
+  function goHome(event: MouseEvent) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return; // opening in a new tab
     event.preventDefault();
+    void leave(() => router.push("/"));
+  }
+
+  function newDocument() {
+    void leave(async () => {
+      try {
+        const { id } = await api<{ id: string }>("/api/documents", { method: "POST" });
+        router.push(`/docs/${id}`);
+      } catch (cause) {
+        setNotice((cause as Error).message);
+      }
+    });
+  }
+
+  async function exportMarkdown() {
     // The server exports the saved copy, so save first.
     await saver.current?.flush();
     if (saver.current?.idle) window.location.assign(`${path}/export`);
@@ -211,6 +251,57 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
       setNotice((cause as Error).message);
     }
   }
+
+  const { openLink, linkPopup } = useLinkPopup(editor);
+  const changeZoom = (step: number) => setZoom((now) => Math.min(200, Math.max(50, now + step)));
+  const run = () => editor!.chain().focus();
+  const today = () => new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+  const menus: Menu[] = [
+    {
+      label: "File",
+      items: [
+        { label: "New document", onSelect: newDocument },
+        { label: "Export as Markdown", onSelect: exportMarkdown },
+        { label: "Print", shortcut: "Ctrl+P", onSelect: () => window.print() },
+        "line",
+        { label: role === "owner" ? "Share…" : "People with access…", onSelect: () => setSharing(true) },
+      ],
+    },
+    // Only people who can change the document get the menus that change it.
+    ...(editor && editable
+      ? [
+          {
+            label: "Edit",
+            items: [
+              { label: "Undo", shortcut: "Ctrl+Z", onSelect: () => run().undo().run() },
+              { label: "Redo", shortcut: "Ctrl+Y", onSelect: () => run().redo().run() },
+              "line" as const,
+              { label: "Select all", shortcut: "Ctrl+A", onSelect: () => run().selectAll().run() },
+              { label: "Clear formatting", onSelect: () => clearFormatting(editor) },
+            ],
+          },
+          {
+            label: "Insert",
+            items: [
+              { label: "Link…", onSelect: openLink },
+              { label: "Divider line", onSelect: () => run().setHorizontalRule().run() },
+              { label: "Quote", onSelect: () => run().toggleBlockquote().run() },
+              { label: "Code block", onSelect: () => run().toggleCodeBlock().run() },
+              { label: "Today's date", onSelect: () => run().insertContent(today()).run() },
+            ],
+          },
+        ]
+      : []),
+    {
+      label: "View",
+      items: [
+        { label: "Zoom in", onSelect: () => changeZoom(10) },
+        { label: "Zoom out", onSelect: () => changeZoom(-10) },
+        { label: "Actual size", onSelect: () => setZoom(100) },
+      ],
+    },
+  ];
 
   return (
     <div className="workspace">
@@ -233,16 +324,21 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
         ) : (
           <h1 className="title">{title}</h1>
         )}
-        <span className="status" role="status" data-state={status.state}>
-          {canEdit(role) ? STATUS_TEXT[status.state] : "View only"}
-        </span>
-        <a className="button" href={`${path}/export`} onClick={exportMarkdown}>
-          Export .md
-        </a>
-        <button className="button primary" onClick={() => setSharing(true)}>
-          {role === "owner" ? "Share" : "People"}
-        </button>
-        <span title={`Signed in as ${user.name}`}><Avatar name={user.name} /></span>
+        <div className="doc-actions">
+          <span className="status" role="status" data-state={canEdit(role) ? status.state : "view"}>
+            <span className="status-icon"><Icon path={STATUS_ICON[canEdit(role) ? status.state : "view"]} /></span>
+            {canEdit(role) ? STATUS_TEXT[status.state] : "View only"}
+          </span>
+          <a className="doc-action" href={`${path}/export`} title="Export as Markdown" onClick={(event) => { event.preventDefault(); void exportMarkdown(); }}>
+            <Icon path="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14" />
+            <span className="action-label">Export .md</span>
+          </a>
+          <button className="doc-action share-action" onClick={() => setSharing(true)}>
+            <Icon path="M15 20v-1.5A3.5 3.5 0 0 0 11.5 15h-5A3.5 3.5 0 0 0 3 18.5V20M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19 8v6M22 11h-6" />
+            {role === "owner" ? "Share" : "People"}
+          </button>
+          <span className="whoami" title={`Signed in as ${user.name}`}><Avatar name={user.name} /></span>
+        </div>
       </header>
 
       {status.state === "conflict" && (
@@ -257,13 +353,38 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
           <span>{status.message} You can still copy text from this page.</span>
         </div>
       )}
-      {editor && editable && <Toolbar editor={editor} />}
+      <div className="controls">
+        <MenuBar menus={menus} />
+        {editor && editable && <Toolbar editor={editor} onLink={openLink} />}
+      </div>
 
-      <main className="canvas">
-        {editor ? <EditorContent editor={editor} /> : <div className="page" aria-busy="true" />}
+      <main className="canvas" style={{ "--person": personColor(initial.ownerName) } as CSSProperties}>
+        <div style={{ zoom: zoom / 100 }}>
+          <div className="page-tab">
+            {role === "owner" ? "Your document" : `${firstName(initial.ownerName)}'s document`}
+          </div>
+          {editor ? <EditorContent editor={editor} /> : <div className="page" aria-busy="true" />}
+        </div>
       </main>
+      {editor && <StatusBar editor={editor} zoom={zoom} onZoom={changeZoom} />}
 
+      {linkPopup}
       {notice && <div className="notice" role="status">{notice}</div>}
+      {leaving && (
+        <Popup
+          icon="warning"
+          title="Leave without saving?"
+          confirmLabel="Leave anyway"
+          danger
+          onConfirm={() => {
+            setLeaving(null);
+            leaving();
+          }}
+          onCancel={() => setLeaving(null)}
+        >
+          <p>Your latest changes aren&apos;t saved yet. If you leave now, they may be lost.</p>
+        </Popup>
+      )}
       {sharing && (
         <ShareDialog
           documentId={initial.id}

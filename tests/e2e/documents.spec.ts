@@ -52,7 +52,7 @@ const uniqueTitle = (name: string) => `${name} ${Math.random().toString(36).slic
 test("signs in, writes a formatted document and finds it again after a reload", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /Maya Chen/ }).click();
-  await expect(page.getByRole("heading", { name: "Owned by you" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Maya's desk" })).toBeVisible();
 
   const title = uniqueTitle("Formatting");
   await createDocument(page, title);
@@ -154,7 +154,13 @@ test("imports a Markdown file, explains why others are rejected, and exports the
   await page.goto("/");
   const picker = page.getByLabel("File to import");
 
-  await picker.setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: Buffer.from("x") });
+  // An unsupported file, dropped anywhere on the page.
+  const dropped = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(["x"], "photo.png", { type: "image/png" }));
+    return transfer;
+  });
+  await page.dispatchEvent("main", "drop", { dataTransfer: dropped });
   await expect(page.getByRole("alert").filter({ hasText: "Only .txt, .md, .docx files" })).toBeVisible();
 
   const title = uniqueTitle("Imported");
@@ -178,4 +184,54 @@ test("imports a Markdown file, explains why others are rejected, and exports the
   const file = await download;
   expect(file.suggestedFilename()).toBe(`${title}.md`);
   expect(await readFile(await file.path(), "utf8")).toMatch(/## Agenda\s+-\s+\*\*Budget\*\*\s+-\s+Hiring plan/);
+});
+
+test("asks in its own popup before deleting, and keeps the document if cancelled", async ({ browser }) => {
+  const page = await signIn(browser, "maya");
+  const title = uniqueTitle("Delete");
+  await createDocument(page, title);
+  await page.getByRole("link", { name: "← Documents" }).click();
+
+  const sheet = page.getByRole("link", { name: title });
+  const trash = page.getByRole("button", { name: `Delete ${title}` });
+  const popup = page.getByRole("dialog", { name: "Delete this document?" });
+
+  await trash.click();
+  await popup.getByRole("button", { name: "Cancel" }).click();
+  await expect(popup).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+
+  await trash.click();
+  await popup.getByRole("button", { name: "Delete" }).click();
+  await expect(sheet).toHaveCount(0);
+  created.pop(); // already gone, so there's nothing to clean up
+});
+
+test("keeps fonts, colours and alignment after a reload, and inserts from the menu", async ({ browser }) => {
+  const page = await signIn(browser, "maya");
+  await createDocument(page, uniqueTitle("Styles"));
+  await body(page).click();
+  await page.keyboard.type("Styled line");
+  await page.keyboard.press("Shift+Home");
+  await page.getByLabel("Font", { exact: true }).selectOption({ label: "Georgia" });
+  await page.getByRole("button", { name: "Bigger text" }).click();
+  await page.getByRole("button", { name: "Text colour", exact: true }).click();
+  await page.getByRole("button", { name: "Red", exact: true }).click();
+  await page.getByRole("button", { name: "Highlight", exact: true }).click();
+  await page.getByRole("button", { name: "Yellow", exact: true }).click();
+  await page.getByRole("button", { name: "Align centre" }).click();
+  await page.keyboard.press("End");
+  await page.getByRole("button", { name: "Insert", exact: true }).click();
+  await page.getByRole("button", { name: "Divider line" }).click();
+  await expect(body(page).locator("hr")).toHaveCount(1);
+  await saved(page);
+
+  await page.reload();
+  const styled = body(page).locator("span[style]");
+  await expect(styled).toHaveCSS("color", "rgb(192, 57, 43)");
+  await expect(styled).toHaveCSS("background-color", "rgb(255, 242, 154)");
+  await expect(styled).toHaveCSS("font-family", "Georgia, serif");
+  await expect(styled).toHaveCSS("font-size", "18px");
+  await expect(body(page).locator("p").first()).toHaveCSS("text-align", "center");
+  await expect(body(page).locator("hr")).toHaveCount(1);
 });
