@@ -1,0 +1,14 @@
+node_modules/
+.next/
+.vercel
+.env*
+!.env.example
+data/
+test-results/
+playwright-report/
+*.tsbuildinfo
+next-env.d.ts
+*.zip
+
+# Private notes for recording the walkthrough
+VIDEO_SCRIPT.md
