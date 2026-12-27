@@ -6,8 +6,7 @@
 | --- | --- |
 | Live app | https://ajaia-docs-tau-one.vercel.app |
 | Source code | https://github.com/Prajwalps2603/ajaia-docs |
-| Google Drive folder | __DRIVE_URL__ |
-| Walkthrough video | __VIDEO_URL__ |
+| Walkthrough video | https://drive.google.com/file/d/1hYOHX7YJh5trMT_75_3K-dFwp3_QC2_U/view?usp=sharing |
 
 ## Test accounts
 
