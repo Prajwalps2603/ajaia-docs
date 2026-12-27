@@ -2,7 +2,7 @@
 
 A small shared document editor: write formatted documents in the browser, import files, and share with teammates as editors or viewers.
 
-**Live app:** __LIVE_URL__
+**Live app:** https://ajaia-docs-tau-one.vercel.app
 
 ## Try it in two minutes
 

@@ -4,7 +4,7 @@
 
 | | |
 | --- | --- |
-| Live app | __LIVE_URL__ |
+| Live app | https://ajaia-docs-tau-one.vercel.app |
 | Source code | https://github.com/Prajwalps2603/ajaia-docs |
 | Google Drive folder | __DRIVE_URL__ |
 | Walkthrough video | __VIDEO_URL__ |
