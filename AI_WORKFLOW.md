@@ -25,7 +25,7 @@ The first three came from reading the code again next to screenshots of the runn
 ## How it was checked
 
 - **Correctness:** 37 automated tests run the real queries against a real database, including every role trying things it isn't allowed to do.
-- **Reliability:** 5 browser tests cover the full flows in Chrome: writing and reloading, sharing, view-only access, removing access, conflicting edits, import and export.
+- **Reliability:** 5 browser tests cover the full flows in Chrome: writing and reloading, sharing, view-only access, removing access, conflicting edits, import and export. They pass both locally and against the live app.
 - **Look and feel:** screenshots of each screen, on desktop and phone sizes.
 
 ## My own review

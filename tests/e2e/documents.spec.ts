@@ -3,6 +3,20 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 
 type Account = "maya" | "leo" | "priya";
 
+// Maya owns every document made here. Each test removes its own, because these
+// tests also run against the live app.
+const created: string[] = [];
+
+test.afterEach(async ({ playwright, baseURL }) => {
+  const maya = await playwright.request.newContext({ baseURL });
+  await maya.post("/api/session", { data: { userId: "u_maya" } });
+  for (const url of created.splice(0)) {
+    const response = await maya.delete(`/api/documents/${url.split("/").pop()}`);
+    expect(response.ok()).toBe(true);
+  }
+  await maya.dispose();
+});
+
 /** Opens a separate browser session signed in as one of the demo accounts. */
 async function signIn(browser: Browser, account: Account): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
@@ -15,6 +29,7 @@ async function createDocument(page: Page, title: string): Promise<string> {
   await page.goto("/");
   await page.getByRole("button", { name: "New document" }).click();
   await page.waitForURL(/\/docs\//);
+  created.push(page.url());
   await page.getByLabel("Document title").fill(title);
   await page.getByLabel("Document title").press("Enter");
   return page.url();
@@ -149,6 +164,7 @@ test("imports a Markdown file, explains why others are rejected, and exports the
     buffer: Buffer.from("## Agenda\n\n- **Budget**\n- Hiring"),
   });
   await page.waitForURL(/\/docs\//);
+  created.push(page.url());
   await expect(page.getByLabel("Document title")).toHaveValue(title);
   await expect(body(page).locator("h2")).toHaveText("Agenda");
   await expect(body(page).locator("li strong")).toHaveText("Budget");
